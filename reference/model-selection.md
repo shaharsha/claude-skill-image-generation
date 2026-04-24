@@ -1,26 +1,61 @@
 # Model selection — full decision tree
 
-The two-line rule: **default to Gemini Flash; promote to Pro for brand-critical / large / multi-reference / non-Latin-text work; reach for OpenAI gpt-image-1.5 for transparent-bg PNGs and 5-reference identity-preservation edits.**
+The one-line rule: **default to `gpt-image-2` at high quality; promote to Gemini Pro for hyper-realistic portraits and multi-reference brand work; drop to Gemini Flash only for throwaway exploration.**
 
 This file is the long version, by asset type.
 
+## The 30-second decision
+
+```
+Is the subject a hyper-realistic human face / cinematic portrait / lifestyle scene?
+  YES → Gemini Pro at 4K.
+  NO  ↓
+
+Do you need 5+ reference images for character-lock / brand-consistent variants?
+  YES → Gemini Pro (up to 14 refs with role-assignment).
+  NO  ↓
+
+Is this throwaway exploration where you'll discard half the outputs?
+  YES → Gemini Flash 1K or 2K. Promote the keeper to gpt-image-2 high.
+  NO  ↓
+
+Everything else → gpt-image-2 at quality=high.
+  └── Need transparent PNG? Generate on flat-white backdrop, then scripts/rembg.sh.
+       See reference/transparent-backgrounds.md.
+```
+
+## Why gpt-image-2 is the new default
+
+Released 2026-04-21. Took #1 across every Image Arena category by **+242 points** over Nano Banana 2 within 12 hours — the largest gap in Arena history.
+
+- **Text rendering:** ~100% accuracy on English; renders CJK / Hindi / Bengali / Hebrew / Arabic well for the first time in an OpenAI model.
+- **Prompt adherence:** a 15-element constraint list lands all 15. Rare to need iteration on structure.
+- **Reasoning:** agentic — plans layout before drawing. You can describe intent ("left sidebar with primary nav, sized for a standard SaaS dashboard") instead of pixel-specifying.
+- **Latency:** ~3s typical, ~10-30s at high quality with dense text.
+- **Sizes:** any WxH up to 3840px per edge (edges divisible by 16, ratio ≤ 3:1).
+- **Color accuracy:** true whites, true grays (prior OpenAI models had an amber tint).
+
+**The one regression to know:** no native transparent backgrounds. Handled by the two-step `rembg` pipeline, which on empirical testing produces *cleaner* edges than native mode ever did. See [transparent-backgrounds.md](transparent-backgrounds.md).
+
 ## Comparison matrix
 
-| Capability | Gemini Flash 3.1 | Gemini Pro 3 | OpenAI gpt-image-1.5 |
+| Capability | Gemini Flash 3.1 | Gemini Pro 3 | OpenAI gpt-image-2 |
 |---|---|---|---|
-| **Max resolution** | 4K (4096px) | 4K (4096px) | 1536px on long edge |
+| **Max resolution** | 4K (4096px) | 4K (4096px) | 3840px on each edge |
 | **Default resolution** | 1K | 1K | 1024² |
-| **Aspect ratios** | 1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9, plus extreme (1:4, 4:1, 1:8, 8:1) | Same minus extreme | 1:1 (1024²), 2:3 (1024×1536), 3:2 (1536×1024) only |
-| **Reference images** | Up to 14 | Up to 14 | Up to 16 inputs; first 5 preserved at high fidelity |
-| **Native transparent bg** | ❌ generate on white, post-process | ❌ generate on white, post-process | ✅ `background: "transparent"` |
-| **Text rendering — English** | Very good | Best in class (~94% char accuracy) | Very good |
-| **Text rendering — Hebrew/Arabic/CJK** | Flaky, RTL shaping unreliable | Better but still unreliable for RTL | Decent for Latin-script and English; weak for non-Latin |
+| **Aspect ratios** | 1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9, plus extreme (1:4, 4:1, 1:8, 8:1) | Same minus extreme | Any ratio ≤ 3:1, edges ÷16, total px 655K–8.3M |
+| **Reference images** | Up to 14 | Up to 14 | Multiple (no hard cap; refs always processed at high fidelity) |
+| **Native transparent bg** | ❌ post-process with rembg | ❌ post-process with rembg | ❌ post-process with rembg |
+| **Text rendering — English** | Very good | Best-in-class for Latin (~94%) | **~100% accuracy** (industry-leading) |
+| **Text rendering — Hebrew/Arabic/CJK/Hindi/Bengali** | Flaky | Better but unreliable for RTL | **Strong — first OpenAI model to handle these well** |
 | **Multi-turn / chat editing** | ✅ native, with thought-signature passing | ✅ native | ❌ stateless; use `/edits` endpoint with previous image |
-| **Identity preservation on edits** | Good | Up to 5 character refs | Excellent: `input_fidelity=high` preserves first 5 inputs |
-| **Thinking / reasoning before drawing** | Optional, `thinkingLevel: minimal\|high` | On by default, not user-tunable | N/A |
-| **Output format** | PNG only (base64) | PNG only (base64) | PNG / JPEG / WebP, transparent supported on PNG/WebP |
-| **Cost / image (typical)** | $0.07 (1K) / $0.10 (2K) / $0.15 (4K) | $0.13 (1K-2K) / $0.24 (4K) | $0.009 low / $0.034 medium / $0.133 high (1024²) |
-| **Latency** | ~2-4s | ~6-10s (with thinking) | ~10-30s, "complex prompts may take up to 2 minutes" |
+| **Identity preservation on edits** | Good | Up to 5 character refs | Excellent — every ref at high fidelity automatically |
+| **Reasoning before drawing** | Optional, `thinkingLevel: minimal\|high` | On by default, not user-tunable | On by default (agentic; not user-tunable) |
+| **Prompt adherence on 15-element briefs** | Inconsistent | Good | **Near-total** |
+| **Hyper-realistic portrait quality** | Good | **Best-in-class** (skin, hair, film grain) | 4.5/5 — a notch behind Pro on faces |
+| **Output format** | PNG only (base64) | PNG only (base64) | PNG / JPEG / WebP |
+| **Cost / image (typical)** | $0.07 (1K) / $0.10 (2K) / $0.15 (4K) | $0.13 (1K-2K) / $0.24 (4K) | $0.006 low / $0.053 medium / $0.211 high (1024²) |
+| **Latency** | ~2-4s | ~6-10s (with thinking) | ~3s typical, up to ~30s at high quality with dense text |
 | **SynthID watermark** | Always on, invisible | Always on, invisible | Not applied |
 
 ## Decision by asset type
@@ -30,99 +65,107 @@ This file is the long version, by asset type.
 | Stage | Model | Why |
 |---|---|---|
 | **Exploration** (10-30 variants) | Gemini Flash 1K | Cheap, fast, produces enough variation per call |
-| **Final deliverable, English text only** | Gemini Pro 2K or 4K | Best text rendering, highest quality |
-| **Final deliverable, Hebrew/Arabic text** | Gemini Pro 4K — generate **text-free mark only**, composite the wordmark in vector after | See [hebrew-rtl.md](hebrew-rtl.md) |
-| **Need transparent PNG immediately** | gpt-image-1.5 high, `background=transparent` | Skips background-removal step |
-
-For brand-consistent **variants** (5 different logos in the same style), prefer Gemini Pro and pass the brand style guide as references. Pro accepts up to 14 reference images and does role-assignment well.
+| **Final deliverable, any-language text** | **gpt-image-2 high, 1024² or 2048×2048** | Best text fidelity in any model; one-shot wins are common |
+| **Final with Hebrew/Arabic text** | gpt-image-2 high | Handles RTL directly; fallback to text-free + composite only if it fails (see [hebrew-rtl.md](hebrew-rtl.md)) |
+| **Transparent PNG needed** | gpt-image-2 high + `scripts/rembg.sh` | Include "isolated on flat #FFFFFF, no shadow" in the prompt; for pure line art use ImageMagick color-key (see [transparent-backgrounds.md](transparent-backgrounds.md)) |
+| **Brand variant set (5+ refs, character lock)** | Gemini Pro | Pro's 14-ref role-assignment beats gpt-image-2 here |
 
 ### Icon set (multiple icons sharing a style)
 
 | Stage | Model | Why |
 |---|---|---|
-| **Single icon, English style** | Gemini Flash 1K, square | Cheap, repeatable |
-| **Coherent set of 4-12 icons** | Two strategies: (a) Gemini Flash, generate as a single 3×4 grid in one call; (b) Gemini Pro multi-turn — generate first icon, then for each next icon attach the first as reference and chain | Strategy (a) gives best within-set consistency. Strategy (b) gives clean isolated icons but needs the explicit "match the style of the attached reference" clause every turn |
-| **Need transparent PNGs without post-processing** | gpt-image-1.5 high, `background=transparent` | Same as logo case |
+| **Single icon, exploration** | Gemini Flash 1K, square | Cheap |
+| **Coherent set of 4-12 icons** | Two strategies: (a) **gpt-image-2 high** as a single 3×4 grid — its prompt adherence now lands all the icons with consistent style in one call; (b) gpt-image-2 multi-turn via `/edits` with first icon as reference | Strategy (a) is the new default — gpt-image-2's reasoning keeps all items in the grid stylistically locked. |
+| **Transparent icons** | gpt-image-2 high + `scripts/rembg.sh` per icon | Use ImageMagick color-key if the icons are monochrome line art |
 
-Icons under 24px need post-vectorization to look crisp regardless of model.
+Icons under 24px need post-vectorization to look crisp regardless of model — see the `brand-assets` skill.
 
 ### Mobile UI mockup
 
 | Stage | Model | Why |
 |---|---|---|
 | **Wireframe / lo-fi** | Gemini Flash 1K, 9:16 | Cheap iteration |
-| **Hi-fi UI with realistic content** | Gemini Pro 2K, 9:16 | Pro's text rendering keeps button labels and headlines legible at small sizes |
-| **iPhone or device-framed mockup** | Gemini Pro 2K, 9:16 (or 16:9 for landscape device shot) | Pro handles the device-frame composition and small UI text well |
-| **Hebrew/RTL UI** | Gemini Pro 2K — generate the chrome/layout, composite Hebrew text in post | See [hebrew-rtl.md](hebrew-rtl.md) |
-| **Need transparent UI elements** | gpt-image-1.5 high | Rare for full mockups; common for individual UI elements |
+| **Hi-fi UI with realistic content** | **gpt-image-2 high, 1024×1536 or 1024×1792** | Best-in-class small-text rendering keeps button labels and headlines legible |
+| **Device-framed mockup (iPhone / Pixel)** | **gpt-image-2 high, portrait** | gpt-image-2 renders the device chrome cleanly and keeps UI text sharp |
+| **Hebrew/RTL UI** | **gpt-image-2 high** | Renders Hebrew natively now; only fall back to text-free + composite for brand-typeface-critical work |
 
 ### Web dashboard / SaaS UI
 
 | Stage | Model | Why |
 |---|---|---|
 | **Quick concept** | Gemini Flash 2K, 16:9 | Cheap |
-| **Hi-fi production-grade** | Gemini Pro 4K, 16:9 | 4K is needed for retina rendering at full-screen sizes; thinking mode helps with multi-region layouts (sidebar + header + cards + chart + table) |
-| **Hebrew/RTL dashboard** | Gemini Pro 4K, generate UI without Hebrew text, composite in post | See [hebrew-rtl.md](hebrew-rtl.md) |
-
-Dashboards are where Pro's thinking mode and text-rendering advantage matter most. Don't use Flash for hi-fi dashboards — small chart labels and table cells will smear.
+| **Hi-fi production-grade** | **gpt-image-2 high, 2560×1440** (landscape) | Best text fidelity for dense tables, KPI cards, chart axis labels; reasoning handles multi-region layouts |
+| **4K retina master** | gpt-image-2 high at 3840×2160 (within ratio/pixel caps) | Use only when the asset is going into hero/marketing |
+| **Hebrew/RTL dashboard** | gpt-image-2 high | Same as above |
 
 ### Marketing hero image / banner
 
 | Stage | Model | Why |
 |---|---|---|
-| **Concept exploration** | Gemini Flash 2K | Cheap; the model's narrative-prompt strength suits hero composition |
-| **Final hero, no headline text** | Gemini Pro 4K, target aspect (16:9, 21:9 on Flash for ultra-wide) | Quality bar is high for hero work |
-| **Final hero with headline text** | Gemini Pro 4K — generate background, composite headline in design tool | Even Pro is unreliable for marketing-grade headline typography |
-| **Hero with people / faces** | Gemini Pro (up to 5 character references) | Pro keeps faces consistent across compositions |
+| **Concept exploration** | Gemini Flash 2K | Cheap; narrative-prompt strength suits hero composition |
+| **Final hero without a prominent human face** | **gpt-image-2 high**, target aspect (16:9, 21:9) | Cleanest composition + any required text handled |
+| **Final hero with prominent human face / cinematic portrait** | **Gemini Pro 4K** | Pro's skin/hair/film-grain quality is unmatched |
+| **Final hero with headline text** | gpt-image-2 high at the target aspect | gpt-image-2 renders brand-grade headline typography directly in the image |
+| **Hero with multiple people / character-lock across frames** | Gemini Pro 4K with up to 5 character refs | Pro's multi-ref character-lock beats gpt-image-2 |
 
 ### Product photography / hero shot
 
 | Stage | Model | Why |
 |---|---|---|
 | **Lighting / angle exploration** | Gemini Flash 2K | Iterate camera angles cheaply |
-| **Final hero shot** | Gemini Pro 4K | Photographic quality at scale |
-| **Product on transparent bg (catalog cutout)** | gpt-image-1.5 high, `background=transparent` | One-step cutout |
-| **Identity-preserving virtual try-on / model-with-product** | gpt-image-1.5 with `input_fidelity=high` and ≤5 references | This is gpt-image-1.5's signature workflow; see the cookbook virtual try-on prompt in [openai-gpt-image-1-5.md](openai-gpt-image-1-5.md) §9 |
+| **Final hero shot (objects)** | **gpt-image-2 high** at target aspect | Best composition control and prompt adherence for object hero shots |
+| **Final hero shot (human model wearing/holding product)** | **Gemini Pro 4K** | Photographic skin quality wins |
+| **Catalog cutout (transparent)** | gpt-image-2 high + `scripts/rembg.sh` | Generate on pure white with zero shadow, then rembg |
+| **Virtual try-on / identity-preserving edit with multiple refs** | Gemini Pro (up to 5 character refs) | Pro's multi-ref character-lock with explicit preserve clauses is the workflow of record |
+
+### Portraits / headshots / lifestyle people
+
+| Stage | Model | Why |
+|---|---|---|
+| **All cases (default)** | **Gemini Pro 4K** | Best-in-class for skin texture, fine hair, film grain, cinematic lighting |
+| **Portrait with headline text overlaid in-image** | gpt-image-2 high | Only case where gpt-image-2 beats Pro for portraits — when the text is the hero of the image |
 
 ### Infographic / diagram
 
 | Stage | Model | Why |
 |---|---|---|
-| **All cases** | Gemini Pro 4K, with `tools: [{google_search: {}}]` for fact-checking | Pro's thinking mode + best text rendering + grounding makes it the only viable choice. Flash will smear small labels; GPT struggles with the multi-region layout |
+| **All cases** | **gpt-image-2 high** at 2048×1152 or larger | Reasoning handles the multi-region layout; best text rendering for dense labels. Promote to Gemini Pro with `--search` grounding only if the content requires live fact-checking |
 
 ### Illustration / editorial / stylized work
 
 | Stage | Model | Why |
 |---|---|---|
-| **All cases** | Gemini Pro for final, Flash for exploration | Both Gemini models have strong stylistic range. GPT tends toward photographic realism even when asked for illustration |
+| **Flat illustration / vector-style** | gpt-image-2 high | Clean prompt-adherence for styled work |
+| **Painterly / watercolor / textured illustration** | Gemini Pro at 4K | Pro has a stronger painterly range |
+| **Anime / manga** | Gemini Pro with the style tags it prefers; Flash for exploration | Neither model is specialized for this — iterate |
 
-## When OpenAI gpt-image-1.5 wins outright
+## When gpt-image-2 wins outright
 
-These are the cases where the GPT cookbook playbook beats anything Gemini does:
-
-1. **Native transparent PNG** in one shot — `background: "transparent"` on PNG/WebP output. Saves a background-removal step.
-2. **Identity-preserving virtual try-on or sketch-to-render edits** — `input_fidelity=high` preserves the first 5 inputs at high fidelity. The cookbook's clothing-swap example is the gold standard.
-3. **Mask-based inpainting** — pass an alpha-channel mask for precise edit regions. Gemini doesn't expose explicit masks.
-4. **Cost-sensitive English-text production** at low/medium quality — $0.009-0.034 per image is hard to beat.
+1. **Text in any language** — English, CJK, Hindi, Bengali, Hebrew, Arabic. First OpenAI model to handle non-Latin reliably.
+2. **UI mockups with small labels** — dense dashboards, mobile screens, data tables.
+3. **Dense multi-element briefs** where every constraint must land — a 15-item list lands all 15.
+4. **Latency-sensitive iteration** — ~3s per call at the default sizes.
+5. **Color accuracy** — true neutral whites, no amber tint.
+6. **Logos with in-image wordmark typography at ≤30-40 chars per line.**
 
 ## When Gemini Pro wins outright
 
-1. **Anything requiring 4K final output.**
-2. **Text-heavy images** (posters, infographics, packaging with multiple labels).
-3. **Brand work using a style guide of 5+ reference images.**
-4. **Multi-turn iterative refinement** where you keep editing the same image with "change X, keep Y."
-5. **Scenes requiring world knowledge or factual accuracy** (historical scenes, scientific diagrams) — Pro's thinking mode + optional Google Search grounding.
-6. **Multi-language text** that's not Hebrew/Arabic.
+1. **Hyper-realistic human portraits** — skin, hair, eyes, film grain.
+2. **Cinematic lifestyle photography** — people in scenes, editorial, fashion.
+3. **Multi-turn iterative refinement** where you keep editing the same image with "change X, keep Y" via chat state.
+4. **Character-lock across 5+ reference images** — Pro supports up to 14 references with role-assignment.
+5. **Factual content requiring Google Search grounding** (via `--search` flag on `gemini-image.sh`).
+6. **Painterly / textured illustration styles.**
 
 ## When Gemini Flash wins outright
 
-1. **High-volume exploration** — generate 30 logo variants for $2.10 instead of $4.00.
-2. **Real-time / latency-sensitive** UX where ~3s response matters.
-3. **0.5K thumbnail / preview** generation (Pro doesn't support 0.5K).
-4. **Extreme aspect ratios** like 1:8 or 8:1 banners (Pro doesn't support these).
+1. **High-volume throwaway exploration** — generate 30 logo variants for $2.10 instead of $6.30 on gpt-image-2 high.
+2. **Real-time UX** where ~3s is still too slow and ~1s matters.
+3. **0.5K thumbnail / preview** generation (neither Pro nor gpt-image-2 outputs below 1K).
+4. **Extreme aspect ratios** like 1:8 or 8:1 banners (gpt-image-2 is capped at 3:1).
 
 ## Tiebreakers
 
-If you're 50/50 between Gemini Flash and Pro: **pick Flash for the first 3 calls, then promote to Pro for the final.** This is the cheapest correct workflow.
-
-If you're 50/50 between Gemini Pro and gpt-image-1.5: **pick Gemini Pro unless you specifically need transparent backgrounds or 5-reference identity preservation.**
+- **50/50 between gpt-image-2 and Gemini Pro for a hero with a person in it:** pick Pro. If the face isn't the hero, pick gpt-image-2.
+- **50/50 between gpt-image-2 and Gemini Flash:** pick Flash for the first 3 calls, then promote to gpt-image-2 high for the keeper.
+- **50/50 between gpt-image-2 high and Pro 4K for a non-portrait deliverable:** pick gpt-image-2 high — same quality on composition, faster, and materially stronger on text rendering.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# openai-image.sh — generate or edit images via OpenAI gpt-image-1.5
+# openai-image.sh — generate or edit images via OpenAI gpt-image-2.
 #
 # Usage:
 #   ./openai-image.sh --prompt "..." --output path.png [options]
@@ -8,19 +8,30 @@
 #   --prompt "..."              (required) prompt text
 #   --output path.png           (required) output file path
 #   --quality low|medium|high   default: high
-#   --size 1024x1024|1024x1536|1536x1024   default: 1024x1024
-#   --background opaque|transparent        default: opaque
-#   --output-format png|jpeg|webp          default: png
-#   --moderation auto|low                  default: auto
-#   --n N                                  default: 1 (additional images saved as path-2.png, path-3.png, ...)
-#   --ref path.png                         (repeatable, up to 16; first 5 preserved at high fidelity).
-#                                          Presence of any --ref switches to /v1/images/edits.
-#   --input-fidelity low|high              default: high (only applies in edit mode)
-#   --model gpt-image-1.5                  default: gpt-image-1.5
+#   --size WxH                  default: 1024x1024
+#                               Constraints on gpt-image-2:
+#                                 each edge ≤ 3840px
+#                                 each edge a multiple of 16
+#                                 long-to-short ratio ≤ 3:1
+#                                 total pixels: 655,360–8,294,400
+#                               Common sizes: 1024x1024, 1024x1536, 1536x1024,
+#                                             2048x1152, 2560x1440, 3840x2160
+#   --background opaque|auto    default: opaque
+#                               NOTE: transparent is NOT supported on gpt-image-2.
+#                               Use --background opaque + scripts/rembg.sh for
+#                               transparent PNGs. See reference/transparent-backgrounds.md.
+#   --output-format png|jpeg|webp   default: png
+#   --moderation auto|low           default: auto
+#   --n N                           default: 1 (additional images saved as path-2.png, path-3.png, ...)
+#   --ref path.png                  (repeatable) reference image for /v1/images/edits.
+#                                   Presence of any --ref switches to edit mode.
+#                                   gpt-image-2 processes every reference at high fidelity automatically
+#                                   (no input_fidelity flag needed or accepted).
+#   --model gpt-image-2             default: gpt-image-2 (only supported model)
 #
 # Env:
-#   OPENAI_IMAGE_API_KEY (required)        Get from ~/.claude/projects/-Users-shaharshavit/memory/api-keys.md
-#                                          → "OpenAI (image generation)" section.
+#   OPENAI_IMAGE_API_KEY (required)   Get from ~/.claude/projects/-Users-shaharshavit/memory/api-keys.md
+#                                     → "OpenAI (image generation)" section.
 
 set -euo pipefail
 
@@ -32,8 +43,7 @@ BACKGROUND="opaque"
 OUTPUT_FORMAT="png"
 MODERATION="auto"
 N=1
-INPUT_FIDELITY="high"
-MODEL="gpt-image-1.5"
+MODEL="gpt-image-2"
 REFS=()
 
 while [[ $# -gt 0 ]]; do
@@ -47,15 +57,61 @@ while [[ $# -gt 0 ]]; do
     --moderation)      MODERATION="$2"; shift 2 ;;
     --n)               N="$2"; shift 2 ;;
     --ref)             REFS+=("$2"); shift 2 ;;
-    --input-fidelity)  INPUT_FIDELITY="$2"; shift 2 ;;
     --model)           MODEL="$2"; shift 2 ;;
-    -h|--help)         sed -n '1,30p' "$0"; exit 0 ;;
+    --input-fidelity)
+      echo "Error: --input-fidelity is not configurable on gpt-image-2." >&2
+      echo "Every reference image is processed at high fidelity automatically." >&2
+      exit 1
+      ;;
+    -h|--help)         sed -n '1,35p' "$0"; exit 0 ;;
     *) echo "Unknown arg: $1" >&2; exit 1 ;;
   esac
 done
 
 [[ -z "$PROMPT" ]] && { echo "Error: --prompt is required" >&2; exit 1; }
 [[ -z "$OUTPUT" ]] && { echo "Error: --output is required" >&2; exit 1; }
+
+# gpt-image-2 does not support transparent backgrounds
+if [[ "$BACKGROUND" == "transparent" ]]; then
+  cat >&2 <<EOF
+Error: gpt-image-2 does not support background=transparent.
+
+For transparent PNGs, generate with --background opaque and include a clean
+backdrop in your prompt (e.g. "isolated on flat #FFFFFF, no shadow"), then
+post-process with scripts/rembg.sh. See reference/transparent-backgrounds.md
+for the full pipeline.
+EOF
+  exit 1
+fi
+
+# Validate size constraints (each edge ≤ 3840, multiple of 16, ratio ≤ 3:1)
+if [[ "$SIZE" =~ ^([0-9]+)x([0-9]+)$ ]]; then
+  W="${BASH_REMATCH[1]}"
+  H="${BASH_REMATCH[2]}"
+  if (( W > 3840 || H > 3840 )); then
+    echo "Error: --size $SIZE violates gpt-image-2 constraint (each edge ≤ 3840px)" >&2
+    exit 1
+  fi
+  if (( W % 16 != 0 || H % 16 != 0 )); then
+    echo "Error: --size $SIZE violates gpt-image-2 constraint (both edges must be multiples of 16)" >&2
+    exit 1
+  fi
+  LONG=$(( W > H ? W : H ))
+  SHORT=$(( W < H ? W : H ))
+  if (( LONG * 10 > SHORT * 30 )); then
+    echo "Error: --size $SIZE violates gpt-image-2 constraint (long:short ratio must be ≤ 3:1)" >&2
+    exit 1
+  fi
+  TOTAL=$(( W * H ))
+  if (( TOTAL < 655360 || TOTAL > 8294400 )); then
+    echo "Error: --size $SIZE violates gpt-image-2 constraint (total pixels 655,360–8,294,400; got $TOTAL)" >&2
+    exit 1
+  fi
+else
+  echo "Error: --size must be WxH format (e.g. 1024x1024)" >&2
+  exit 1
+fi
+
 : "${OPENAI_IMAGE_API_KEY:?Set OPENAI_IMAGE_API_KEY (see ~/.claude/projects/-Users-shaharshavit/memory/api-keys.md → 'OpenAI (image generation)')}"
 
 # Make sure output dir exists
@@ -75,17 +131,14 @@ if [[ ${#REFS[@]} -eq 0 ]]; then
     --argjson n "$N" \
     '{model:$model, prompt:$prompt, quality:$quality, size:$size, background:$background, output_format:$output_format, moderation:$moderation, n:$n}')
 
-  echo "▸ POST $ENDPOINT (generate, n=$N, quality=$QUALITY, size=$SIZE)" >&2
+  echo "▸ POST $ENDPOINT (generate, model=$MODEL, n=$N, quality=$QUALITY, size=$SIZE)" >&2
   RESP=$(curl -sS -X POST "$ENDPOINT" \
     -H "Authorization: Bearer $OPENAI_IMAGE_API_KEY" \
     -H "Content-Type: application/json" \
     -d "$BODY")
 else
   ENDPOINT="https://api.openai.com/v1/images/edits"
-  if [[ ${#REFS[@]} -gt 16 ]]; then
-    echo "Error: max 16 reference images" >&2; exit 1
-  fi
-  echo "▸ POST $ENDPOINT (edit, ${#REFS[@]} ref(s), quality=$QUALITY, size=$SIZE, input_fidelity=$INPUT_FIDELITY)" >&2
+  echo "▸ POST $ENDPOINT (edit, model=$MODEL, ${#REFS[@]} ref(s), quality=$QUALITY, size=$SIZE)" >&2
 
   CURL_ARGS=(
     -sS -X POST "$ENDPOINT"
@@ -96,15 +149,12 @@ else
     -F "size=$SIZE"
     -F "background=$BACKGROUND"
     -F "output_format=$OUTPUT_FORMAT"
-    -F "input_fidelity=$INPUT_FIDELITY"
     -F "n=$N"
   )
-  if [[ ${#REFS[@]} -gt 0 ]]; then
-    for ref in "${REFS[@]}"; do
-      [[ -f "$ref" ]] || { echo "Error: ref not found: $ref" >&2; exit 1; }
-      CURL_ARGS+=(-F "image[]=@$ref")
-    done
-  fi
+  for ref in "${REFS[@]}"; do
+    [[ -f "$ref" ]] || { echo "Error: ref not found: $ref" >&2; exit 1; }
+    CURL_ARGS+=(-F "image[]=@$ref")
+  done
   RESP=$(curl "${CURL_ARGS[@]}")
 fi
 

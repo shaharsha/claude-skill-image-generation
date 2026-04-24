@@ -4,202 +4,288 @@ A library of full prompts that produced good results, with the model used and th
 
 ## Logos
 
-### Example 1 — Bakery wordmark + mark, Gemini Pro
+### Example 1 — Bakery wordmark + mark, gpt-image-2 (labeled segments)
 
 ```
-Create an original, non-infringing logo for Field & Flour, a local bakery.
-The logo should feel warm, simple, and timeless. Flat vector aesthetic
-with a stylized wheat-stalk and ampersand mark above the wordmark,
-balanced negative space, geometric proportions. Wordmark "Field & Flour"
-set in a clean geometric sans-serif beneath the mark. Color palette: deep
-terracotta #B5533C as primary with warm cream #F3EAD3 background.
-Composition: single centered logo with generous padding (25% on all
-sides), pure white background, crisp edges suitable for SVG conversion.
-Logo should read clearly at favicon size and at billboard scale.
+BACKGROUND: Pure flat #FFFFFF, no gradient, no texture, no shadow.
+
+SUBJECT: A warm, simple, timeless logo for "Field & Flour", a local bakery.
+
+DETAILS: A stylized flat-vector wheat-stalk and ampersand mark above the
+wordmark, balanced negative space, geometric proportions. Below the mark,
+the wordmark "Field & Flour" set in a clean geometric sans-serif in deep
+terracotta #B5533C. All strokes clean, no gradients, suitable for SVG
+conversion.
+
+CONSTRAINTS: Single centered logo with generous padding (25% on all sides).
+Pure white background, no shadow, no texture, no tagline. Render the
+wordmark exactly as: Field & Flour (verbatim, no extra characters). No
+watermark, no trademark symbols.
 ```
 
-**Model:** `gemini-3-pro-image-preview`, `--aspect 1:1 --size 4K`. **Why this model:** Final logo deliverable, English text, single asset. Pro's text rendering keeps the wordmark crisp.
+**Model:** `gpt-image-2`, `--quality high --size 1024x1024`. **Why this model:** Best text fidelity in any model for the wordmark; one-shot wins are common.
 
-### Example 2 — Tech startup mark, OpenAI for transparent PNG
+### Example 2 — Tech startup mark, transparent PNG
+
+Step 1 — generate on white with gpt-image-2:
+```
+BACKGROUND: Pure flat #FFFFFF, no gradient, no texture, no shadow.
+
+SUBJECT: A precise, modern, technical logo for "Quanta", a developer-tools startup.
+
+DETAILS: A minimalist geometric monogram combining a "Q" and a circuit
+trace, balanced negative space. Below the mark, the wordmark "QUANTA" set
+in a bold geometric sans-serif. Monochrome black #000000 only.
+
+CONSTRAINTS: Single centered logo, 30% padding, scales cleanly from
+favicon to billboard. Pure white background, no drop shadow, no contact
+shadow. Flat design, minimal strokes, no gradients. Render the wordmark
+exactly as: QUANTA (verbatim). No watermark, no trademark symbols.
+```
+
+Step 2 — remove background:
+```bash
+./scripts/rembg.sh --input logo-quanta-v1.png --output logo-quanta-v1-transparent.png
+```
+
+**Model:** `gpt-image-2` + `rembg` (birefnet-general). **Why this pipeline:** gpt-image-2 no longer supports native transparent backgrounds; rembg + birefnet-general produces cleaner edges than native mode ever did.
+
+### Example 3 — Hebrew brand, direct (one-stage, gpt-image-2)
 
 ```
-Logo brief: original, non-infringing logo for Quanta, a developer-tools
-startup.
-Personality: precise, modern, technical.
-Mark: minimalist geometric monogram combining a "Q" and a circuit
-trace, balanced negative space.
-Typography: bold geometric sans-serif. Wordmark text (verbatim): "QUANTA".
-Color palette: monochrome black #000000 only.
-Composition: single centered logo, 30% padding, scales cleanly from
-favicon to billboard.
-Background: transparent.
-Constraints: flat design, minimal strokes, no gradients. No watermark,
-no extra text, no trademark symbols.
+BACKGROUND: Pure flat #FFFFFF, no gradient, no texture, no shadow.
+
+SUBJECT: A modern, friendly logo for "אג'נטלה" (Agentleh), a Hebrew-first
+WhatsApp AI assistant for small businesses.
+
+DETAILS: A simple geometric abstraction combining a speech bubble and a
+spark, suggesting communication and intelligence, drawn with clean strokes
+in WhatsApp green #25D366. Below the mark, the Hebrew wordmark "אג'נטלה"
+rendered right-to-left in Heebo Bold, color matching the mark.
+
+CONSTRAINTS: Single centered logo, 30% padding, flat vector aesthetic,
+suitable for SVG conversion. Pure white background, no shadow. The Hebrew
+text must read right-to-left in the correct letter order, with no mirrored
+glyphs and no nikud. Render the wordmark exactly as: אג'נטלה. No
+watermark, no trademark symbols.
 ```
 
-**Model:** `gpt-image-1.5`, `--quality high --size 1024x1024 --background transparent --output-format png`. **Why this model:** Native transparent PNG saves the background-removal step.
-
-### Example 3 — Hebrew brand, two-stage workflow
-
-**Stage 1 — generate the mark only with Gemini Pro:**
-```
-Create an original, non-infringing icon mark for "Agentleh", a Hebrew-
-first WhatsApp AI assistant for small businesses. Mark only — no text,
-no wordmark, no typography. A simple geometric abstraction combining a
-speech bubble and a spark, suggesting communication and intelligence.
-Centered on pure white background, generous padding (30% on all sides),
-flat vector aesthetic with crisp edges, suitable for SVG conversion.
-Color palette: WhatsApp green #25D366 as accent on pure white. 1:1
-aspect.
-```
-**Stage 2 — composite Hebrew wordmark "אג'נטלה" in Figma using Heebo Bold below the mark.** See [reference/hebrew-rtl.md](reference/hebrew-rtl.md).
+**Model:** `gpt-image-2`, `--quality high --size 1024x1024`. **Why this model:** gpt-image-2 is the first OpenAI model to handle Hebrew reliably. If it fails after 3 attempts, fall back to the two-stage composite workflow — see [reference/hebrew-rtl.md](reference/hebrew-rtl.md).
 
 ## Icons
 
 ### Example 4 — 6-icon UI set, single grid call
 
 ```
-Generate a set of 6 UI icons arranged in a 3×2 grid on pure white
-background. Icons (in reading order, left-to-right, top-to-bottom):
-home (house outline), user (head and shoulders), settings (gear), search
-(magnifying glass), bell (notification), cart (shopping basket). All
-icons must share the exact same style: 2px black stroke (#000000),
-rounded stroke caps, no fill, 24×24 pixel visual grid each, same optical
-weight, 30% padding around each icon, centered. Flat 2D vector aesthetic,
+BACKGROUND: Plain white background, no texture, no shadow.
+
+SUBJECT: A set of 6 UI icons arranged in a 3×2 grid, evenly spaced.
+
+DETAILS: Icons in reading order (left-to-right, top-to-bottom):
+1. home (house outline)
+2. user (head and shoulders)
+3. settings (gear)
+4. search (magnifying glass)
+5. bell (notification)
+6. cart (shopping basket)
+
+Style for ALL icons: 2px black stroke (#000000), rounded stroke caps, no
+fill, same optical weight across all icons, centered in each tile at
+consistent scale, 30% padding around each icon. Flat 2D vector aesthetic,
 suitable for a design system.
+
+CONSTRAINTS: No overlap between tiles. No text labels. No extra decorative
+elements. Monochrome black on plain white. No watermark.
 ```
 
-**Model:** `gemini-3-pro-image-preview`, `--aspect 1:1 --size 2K`. **Why this model:** Best within-set consistency in a single call.
+**Model:** `gpt-image-2`, `--quality high --size 1024x1024`. **Why this model:** gpt-image-2's prompt adherence locks style consistency across all 6 icons in a single call.
 
-### Example 5 — Single transparent icon, OpenAI
+### Example 5 — Single transparent icon
 
+Step 1 — generate on white:
 ```
-A single minimalist line icon of a magnifying glass over a document.
-2px stroke weight, rounded stroke ends, no fill, monochrome #000000.
-Flat 2D vector aesthetic, centered, 30% padding, transparent background.
-Suitable for a design system.
+BACKGROUND: Pure flat #FFFFFF, no texture, no shadow.
+
+SUBJECT: A single minimalist line icon of a magnifying glass over a document.
+
+DETAILS: 2px stroke weight, rounded stroke ends, no fill, monochrome
+#000000. Flat 2D vector aesthetic, centered, 30% padding.
+
+CONSTRAINTS: Pure white background, no drop shadow. Suitable for a design
+system. No watermark.
 ```
 
-**Model:** `gpt-image-1.5`, `--quality high --size 1024x1024 --background transparent --output-format png`.
+Step 2 — since this is pure monochrome line art, use ImageMagick color-key (sharper than rembg for 2-color line art):
+```bash
+magick icon.png -fuzz 5% -transparent white icon-transparent.png
+```
 
 ## UI mockups
 
-### Example 6 — Mobile onboarding screen, Gemini Pro
+### Example 6 — Mobile onboarding screen, gpt-image-2
 
 ```
-A modern, minimal mobile app onboarding screen for "Field & Flour", a
-local bakery loyalty app. Layout top to bottom: status bar (iOS, 9:41,
-full battery, 5G); a warm illustration filling the top 45% showing a
-rustic baguette and assorted pastries on a wooden board, soft warm
-light; a large headline "Welcome to Field & Flour" in a friendly bold
-serif typeface; a subheading "Earn a free pastry with every 5 visits."
-in clean sans-serif at 60% opacity; a wide rounded primary button
-labeled "Get Started" in deep terracotta #B5533C; a smaller text link
-below reading "Already a member? Sign in" in muted gray. Use realistic
-content, not Lorem Ipsum. Warm cream background #F3EAD3, generous
-whitespace, 16pt body text. Place the UI inside a realistic iPhone 15
-Pro frame, natural titanium bezel, photographed straight-on. 9:16 aspect.
+BACKGROUND: A realistic, shipped mobile app screen — not a design sketch.
+
+SUBJECT: A warm, minimal iOS onboarding screen for "Field & Flour", a
+local bakery loyalty app.
+
+DETAILS:
+- Status bar (9:41, full battery, 5G).
+- Top 45% of the screen: a warm illustration of a rustic baguette and
+  assorted pastries on a wooden board, soft warm light.
+- Headline "Welcome to Field & Flour" in a friendly bold serif typeface.
+- Subheading "Earn a free pastry with every 5 visits." in a clean
+  sans-serif at 60% opacity.
+- A wide rounded primary button labeled "Get Started" in deep terracotta
+  #B5533C.
+- A smaller text link below reading "Already a member? Sign in" in muted gray.
+
+Style: warm cream background #F3EAD3, generous whitespace, 16pt body text.
+Device frame: iPhone 15 Pro natural titanium bezel, photographed straight on.
+
+CONSTRAINTS: Realistic content, no Lorem Ipsum. Render all text exactly
+as specified above (verbatim). No extra graphics outside the device frame.
+No watermark.
 ```
 
-**Model:** `gemini-3-pro-image-preview`, `--aspect 9:16 --size 2K`. **Why this model:** Hi-fi mobile UI with multiple text elements at different sizes — Pro keeps them legible.
+**Model:** `gpt-image-2`, `--quality high --size 1024x1536`. **Why this model:** Hi-fi mobile UI with multiple text elements at different sizes — gpt-image-2's small-text fidelity keeps them all legible.
 
-### Example 7 — SaaS dashboard, Gemini Pro 4K
+### Example 7 — SaaS dashboard, gpt-image-2 at 2560×1440
 
 ```
-A high-fidelity web dashboard UI mockup for MetricsCo, a SaaS analytics
-product. Light mode. Layout: left sidebar 240px wide with the MetricsCo
-wordmark logo at top, 6 navigation items: Overview (active), Users,
-Revenue, Reports, Integrations, Settings — each with a clean line icon.
-Top header with a search bar reading "Search customers, events...", a
-notifications bell with a small red dot, and a circular user avatar
-showing "JD" initials.
+BACKGROUND: A shipped, production-grade web dashboard UI.
 
-KPI cards (top row, 3 across):
-- Card 1: "Active Users" value "12,847" trend "+8.2% this week"
-- Card 2: "Monthly Recurring Revenue" value "$284K" trend "+12.4% MoM"
-- Card 3: "Uptime" value "99.94%" trend "30-day SLA met"
+SUBJECT: "MetricsCo" SaaS analytics dashboard, light mode.
 
-Below: a large multi-line chart titled "Weekly Traffic", x-axis labeled
-with real day names Mon-Sun, y-axis with visitor numbers from 1.2k to
-4.8k, showing two lines (this week vs last week).
-
-Bottom: a 5-row data table with columns: Customer, Plan, MRR, Status,
-Last Active. Rows show realistic SaaS data: "Acme Corp / Enterprise /
-$4,200 / Active / 2 hours ago", etc.
+DETAILS:
+- Left sidebar 240px wide: "MetricsCo" wordmark at top, 6 nav items
+  (Overview active, Users, Revenue, Reports, Integrations, Settings),
+  each with a clean line icon.
+- Top header: search bar with placeholder "Search customers, events...";
+  notification bell with small red dot; circular avatar showing "JD".
+- KPI cards top-row (3 across):
+  - Card 1: "Active Users" value "12,847" trend "+8.2% this week"
+  - Card 2: "Monthly Recurring Revenue" value "$284K" trend "+12.4% MoM"
+  - Card 3: "Uptime" value "99.94%" trend "30-day SLA met"
+- A large multi-line chart titled "Weekly Traffic", x-axis Mon-Sun,
+  y-axis 1.2k-4.8k, two lines (this week vs last week).
+- A 5-row data table with columns: Customer, Plan, MRR, Status, Last
+  Active. Rows show "Acme Corp / Enterprise / $4,200 / Active / 2 hours
+  ago" and four similar realistic SaaS rows.
 
 Style: modern flat design, white background, 1px light-gray dividers,
 subtle soft shadows on cards, 8px rounded corners, Inter font family.
-Primary color #0B5FFF, neutral grays #F5F7FA and #1A1F36. Use realistic
-content, not Lorem Ipsum. 16:9 aspect.
+Primary #0B5FFF, neutral grays #F5F7FA and #1A1F36.
+
+CONSTRAINTS: Realistic content, no Lorem Ipsum. Render all text exactly
+as specified above (verbatim). No watermark. 16:9 aspect.
 ```
 
-**Model:** `gemini-3-pro-image-preview`, `--aspect 16:9 --size 4K`. **Why this model:** Many small text labels (KPIs, table cells, axis labels). Only Pro renders these legibly at scale.
+**Model:** `gpt-image-2`, `--quality high --size 2560x1440`. **Why this model:** Dense small-text regions (KPI trends, table cells, axis labels). gpt-image-2's text fidelity at 2K+ beats anything else.
 
 ## Hero images
 
-### Example 8 — SaaS landing hero, text-friendly composition
+### Example 8 — SaaS landing hero with in-image headline, gpt-image-2
+
+```
+BACKGROUND: A modern, softly-lit office with cool morning light from a
+large window on the left.
+
+SUBJECT: A sleek wooden desk with a translucent floating holographic
+display of glowing data charts and metrics.
+
+DETAILS: Subject placed in the right two-thirds of the frame. Cool morning
+light from the window, subtle warm fill from the holographic display
+creating a soft rim. Style: editorial photography, medium-format film
+look, cinematic color grading. Color palette: deep navy #0B5FFF accents
+from the display, neutral cool grays for the office.
+
+HEADLINE: Render the headline "Stop guessing. Start measuring." in the
+top-left third of the frame. Typography: bold geometric sans-serif, large
+display weight, white color, tight kerning, left-aligned. Include ONLY
+this headline text, verbatim.
+
+CONSTRAINTS: 16:9 aspect. No watermark, no trademark symbols, no extra
+text beyond the headline.
+```
+
+**Model:** `gpt-image-2`, `--quality high --size 2048x1152`. **Why this model:** gpt-image-2 renders brand-grade headline typography directly in the image — no post-composite needed for short headlines.
+
+### Example 9 — Portrait-anchored hero, Gemini Pro
 
 ```
 A person in their late 30s sitting at a sleek wooden desk in a modern,
 softly-lit office, leaning forward and studying a translucent floating
 holographic display of glowing data charts and metrics. Their expression
-is focused and intrigued, as if they just discovered a key insight.
-Composition: subject placed in the right two-thirds of the frame, with
-a clean text area in the top-left third sized about 30% of the canvas
-showing a soft out-of-focus office wall in muted cool tones suitable
-for overlaying a headline in post-production. Do not render any text in
-the image. Style: editorial photography, shot on medium-format film,
-cinematic color grading. Lighting: cool morning light from a large
-window on the left, with subtle warm fill from the holographic display
-creating a soft rim around the subject. Color palette: deep navy #0B5FFF
-accents from the display, neutral cool grays for the office, subtle
-warm skin tones. 16:9 aspect.
+is focused and intrigued. Composition: subject placed in the right
+two-thirds of the frame, with a clean text area in the top-left third
+sized about 30% of the canvas showing a soft out-of-focus office wall in
+muted cool tones suitable for overlaying a headline in post-production.
+Do not render any text in the image. Style: editorial photography, shot
+on medium-format film, cinematic color grading. Lighting: cool morning
+light from a large window on the left, with subtle warm fill from the
+holographic display creating a soft rim around the subject. Color
+palette: deep navy #0B5FFF accents from the display, neutral cool grays
+for the office, subtle warm skin tones. 16:9 aspect.
 ```
 
-**Model:** `gemini-3-pro-image-preview`, `--aspect 16:9 --size 4K`. **Then composite headline "Stop guessing. Start measuring." in the top-left text area via Figma.**
+**Model:** `gemini-3-pro-image-preview`, `--aspect 16:9 --size 4K`. **Then composite "Stop guessing. Start measuring." in the top-left text area via Figma.** **Why Gemini Pro:** the hero is anchored by a human face — Pro still wins on skin/hair/film-grain realism over gpt-image-2.
 
 ## Product shots
 
-### Example 9 — Premium ceramic mug hero
+### Example 10 — Premium ceramic mug hero (gpt-image-2)
 
 ```
-A high-end commercial product photograph of a minimalist matte black
-ceramic coffee mug with a slightly tapered cylindrical silhouette and
-hand-formed rim, resting on a polished white Carrara marble countertop
-with subtle gray veining. Lit by a soft three-point softbox setup with
-a gentle rim light from behind right, creating a subtle contact shadow
-on the marble and soft reflections in the matte glaze. Captured with
-an 85mm portrait lens at f/2.8, shallow depth of field with the marble
-veining gently blurred in the background. Style: editorial commercial
-e-commerce photography, warm neutral color grading, clean minimalist
-composition. Color palette: deep matte black, soft warm whites, muted
-gray marble veins. 1:1 aspect.
+BACKGROUND: Polished white Carrara marble countertop with subtle gray
+veining.
+
+SUBJECT: A minimalist matte black ceramic coffee mug with a slightly
+tapered cylindrical silhouette and hand-formed rim.
+
+DETAILS: Mug resting on the marble. Lit by a soft three-point softbox
+setup with a gentle rim light from behind right, creating a subtle
+contact shadow on the marble and soft reflections in the matte glaze.
+Captured with an 85mm lens at f/2.8, shallow depth of field with the
+marble veining gently blurred in the background. Style: editorial
+commercial e-commerce photography, warm neutral color grading.
+
+CONSTRAINTS: 1:1 aspect. Realistic textures, accurate material rendering.
+No text, no logo visible on the mug, no watermark.
 ```
 
-**Model:** `gemini-3-pro-image-preview`, `--aspect 1:1 --size 4K`.
+**Model:** `gpt-image-2`, `--quality high --size 1024x1024`.
 
-### Example 10 — Catalog cutout sneaker, transparent
+### Example 11 — Catalog cutout sneaker, transparent (gpt-image-2 + rembg)
 
+Step 1 — generate on white:
 ```
-Brief: catalog product photograph of a white-and-blue running sneaker
-with a knit upper and chunky white midsole.
-Setting: pure white seamless studio backdrop.
-Lighting: even softbox lighting from above and slightly to the left,
-eliminating harsh shadows, gentle contact shadow under the sneaker.
-Camera: 50mm standard lens at f/8, eye-level three-quarter view of the
-sneaker (showing both the side profile and a hint of the upper).
-Composition: centered, generous padding, sneaker fills 70% of the frame.
-Style: clean commercial e-commerce catalog photography.
-Color: accurate product colors, no color grading.
-Constraints: realistic textures, accurate material rendering. No text,
-no logos visible on the sneaker, no watermark.
+BACKGROUND: Pure flat #FFFFFF, no texture, no shadow.
+
+SUBJECT: A white-and-blue running sneaker with a knit upper and chunky
+white midsole.
+
+DETAILS: Centered, eye-level three-quarter view (side profile plus a hint
+of the upper). Lit by even softbox lighting from above and slightly left,
+no harsh shadows. Captured with a 50mm lens at f/8. Clean commercial
+e-commerce catalog photography, accurate product colors, no color grading.
+
+CONSTRAINTS: Pure white background, no drop shadow, no contact shadow,
+no gradient. Generous padding, sneaker fills 70% of frame. Realistic
+textures, accurate material rendering. No text, no logos visible on the
+sneaker, no watermark. 1:1 aspect.
 ```
 
-**Model:** `gpt-image-1.5`, `--quality high --size 1024x1024 --background transparent --output-format png`. **Why this model:** Native transparent PNG.
+Step 2 — remove background:
+```bash
+./scripts/rembg.sh --input sneaker.png --output sneaker-transparent.png
+```
+
+**Model:** `gpt-image-2 + rembg (birefnet-general)`. **Why this pipeline:** the sneaker has genuine shadow/texture that's easier to cut with AI segmentation than with a color-key. For pure line-art icons, use ImageMagick color-key instead.
 
 ## Edits / iterations
 
-### Example 11 — Gemini "change X, keep Y" edit
+### Example 12 — Gemini "change X, keep Y" edit
 
 ```
 Using the provided image, change only the color of the sofa to deep navy
@@ -210,7 +296,7 @@ character in the background, all proportions and composition.
 
 **Model:** `gemini-3-pro-image-preview`, called with `--ref previous-output.png`.
 
-### Example 12 — OpenAI virtual try-on
+### Example 13 — gpt-image-2 virtual try-on via /edits
 
 ```
 Edit the image to dress the woman using the provided clothing images. Do
@@ -224,7 +310,7 @@ on. Do not change the background, camera angle, framing, or image
 quality, and do not add accessories, text, logos, or watermarks.
 ```
 
-**Model:** `gpt-image-1.5` `/edits` endpoint with `input_fidelity=high`. Pass model photo + clothing photo as references.
+**Model:** `gpt-image-2` `/edits` endpoint (via `scripts/openai-image.sh --ref model.png --ref clothing.png`). Every reference is processed at high fidelity automatically — no flag needed.
 
 ## Common reasons examples fail
 
@@ -234,6 +320,7 @@ When adapting these templates, watch for:
 2. **Forgetting "real content" instruction** for UIs — produces Lorem Ipsum.
 3. **Putting aspect ratio in Gemini prompts** — set it in `--aspect`, not the prompt text.
 4. **Negative prompts on Gemini** — "no people" → say "empty street."
-5. **Missing the text-area reservation in hero prompts** — composited headlines collide with the subject.
+5. **Missing the text-area reservation in hero prompts** (if you're post-compositing) — composited headlines collide with the subject.
 6. **Forgetting the "keep everything else exactly the same" clause** on Gemini edits — drift compounds.
-7. **Hebrew text inside the prompt** — letters mangle. Use the two-stage workflow.
+7. **Asking for `--background transparent` on gpt-image-2** — not supported. Generate on white + run `scripts/rembg.sh`.
+8. **Routing a hyper-realistic portrait to gpt-image-2** instead of Gemini Pro — gpt-image-2 is 4.5/5 on skin; Pro is 5/5.
